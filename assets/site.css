@@ -86,7 +86,15 @@ section{position:relative}
 .cols{display:grid;gap:16px clamp(24px,3vw,48px);margin-top:20px;font-size:1.1875rem}
 .build{display:grid}
 .figure{position:sticky;top:0;z-index:1;align-self:start;background:var(--pale);margin:14px calc(-1*var(--pad)) 0;padding:12px var(--pad) 0}
-.figure svg{display:block;width:100%;height:auto;max-height:44svh}
+.figure{--tall:min(44svh,86vw)}
+.figure::before{content:"";display:block;height:var(--tall)}
+.figure.live::before,.figure.flat::before,html:not(.js) .figure::before{display:none}
+.figure canvas,.figure img{display:block;width:100%;height:var(--tall);object-fit:contain}
+.figure canvas{touch-action:pan-y;cursor:grab}
+.figure.held canvas{cursor:grabbing}
+.js .figure:not(.flat) img{display:none}
+.figure:not(.live) .turn{visibility:hidden}
+.figure.flat .turn,html:not(.js) .turn{display:none}
 .note{font-size:1rem;text-align:center;color:var(--fur);padding:4px 0 8px}
 .step{padding:14px 0 7svh}
 .step:last-child{padding-bottom:0}
@@ -95,42 +103,6 @@ section{position:relative}
 .step h3{font-size:clamp(2.2rem,4.4vw,4rem);margin-bottom:14px}
 .step p{max-width:36rem;font-size:1.1875rem}
 
-/* the team's own robot, drawn from photos. Every part takes its colour from these names,
-   so a part that hasn't been built yet is just an outline: all its colours are the paper's. */
-#robot{--al:#fbfffd;--al2:#b9ddcb;--al3:#8dc3a8;--k:var(--ink);--k2:#2b5a49;--m:var(--mint);--g:var(--fur);--h:var(--ink);--key:var(--pale);--nl:transparent;--links:#8dc3a8}
-[data-step="1"] #robot .hw,[data-step="1"] #robot .sw,[data-step="2"] #robot .sw{--al:var(--pale);--al2:var(--pale);--al3:var(--pale);--k:var(--pale);--k2:var(--pale);--m:var(--pale);--g:var(--pale);--h:var(--pale);--key:var(--ink);--nl:var(--ink);--links:var(--pale)}
-#robot path,#robot circle{stroke:var(--ink);stroke-width:3;stroke-linejoin:round;transition:fill .45s,stroke .45s}
-#robot .al{fill:var(--al)}#robot .al2{fill:var(--al2)}#robot .al3{fill:var(--al3)}#robot .k{fill:var(--k)}#robot .k2{fill:var(--k2)}#robot .m{fill:var(--m)}#robot .g{fill:var(--g)}
-#robot .hole{fill:var(--h);stroke:var(--nl);stroke-width:2}
-#robot .nl{stroke:var(--nl);stroke-width:2}
-#robot .key{stroke:var(--key)}
-#robot g g .m,#robot g g .k,#robot g g .k2,#robot g g .al{stroke-width:1}
-#robot .dots{fill:none;stroke-linecap:round;stroke-width:var(--w)}
-#robot .ch{fill:none;stroke-width:17}
-#robot .ch2{fill:none;stroke:var(--links);stroke-width:6;stroke-dasharray:8 9}
-[data-step="1"] #robot .ch2{stroke-width:11;stroke-dasharray:none}
-#robot .tie{fill:none;stroke:var(--al);stroke-width:7;stroke-linecap:round}
-#robot .w1,#robot .w2{fill:none;stroke-width:9;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:0;transition:stroke-dashoffset .9s .1s,opacity .1s .1s}
-#robot .w2{stroke:var(--fur)}
-#robot .num{fill:var(--pale);font:400 30px "Protest Strike",sans-serif}
-/* parts are coloured in from the frame up */
-#robot .d2 *{transition-delay:.12s}#robot .d3 *{transition-delay:.24s}#robot .d4 *{transition-delay:.36s}
-/* code: the wires go in, the wheels turn, a ball goes through */
-[data-step="1"] #robot .w1,[data-step="1"] #robot .w2,[data-step="2"] #robot .w1,[data-step="2"] #robot .w2{stroke-dashoffset:1;opacity:0;transition-delay:0s,.8s}
-#robot .wires .plug,#robot .nt{transition:opacity .35s .2s,transform .5s .2s cubic-bezier(.2,1.5,.5,1)}
-[data-step="3"] #robot .plug:last-of-type{transition-delay:.85s}
-[data-step="1"] #robot .plug,[data-step="2"] #robot .plug{opacity:0}
-#robot .spin{transform:rotate(-720deg);transition:transform 2.4s cubic-bezier(.4,0,.2,1)}
-[data-step="1"] #robot .spin,[data-step="2"] #robot .spin{transform:none}
-#robot .run{stroke-dashoffset:-340;transition:stroke .45s,stroke-dashoffset 2.4s cubic-bezier(.4,0,.2,1)}
-[data-step="1"] #robot .run,[data-step="2"] #robot .run{stroke-dashoffset:0}
-#robot .floor{opacity:0;transform:translate(-260px,-20px);transition:transform .8s .5s ease-in,opacity .1s 1.2s}
-[data-step="1"] #robot .floor,[data-step="2"] #robot .floor{opacity:1;transform:none;transition-delay:0s}
-#robot .in{transition:transform .7s 1.3s cubic-bezier(.2,1.3,.5,1),opacity .1s 1.3s}
-[data-step="1"] #robot .in,[data-step="2"] #robot .in{opacity:0;transform:translateY(150px);transition-delay:0s}
-[data-step="1"] #robot .floor{--m:var(--pale);--h:var(--pale);--nl:var(--ink)}
-[data-step="1"] #robot .nt,[data-step="2"] #robot .nt,[data-step="3"] #robot .nt{opacity:0;transform:translateY(-60px)}
-@media (max-width:999px){#robot path,#robot circle{stroke-width:4.5}#robot .hole,#robot .nl{stroke-width:3}}
 
 /* ---------- the year ---------- */
 .year{--above:var(--pale);background:var(--fur);color:var(--pale);padding:var(--under) 0 clamp(44px,4.4vw,72px);overflow-x:clip}
@@ -161,6 +133,18 @@ dd .long{grid-column:1/-1;margin-bottom:.12em}
 
 .nb{white-space:nowrap}
 
+/* ---------- sponsors ---------- */
+.feed{overflow-x:clip;--above:var(--mint);background:var(--pale);padding:var(--under) var(--pad) clamp(40px,4vw,64px);display:grid;gap:26px clamp(36px,6vw,96px);align-items:center}
+.feed .tuft{left:auto;right:4%}
+/* the sign from every zoo, with one word fewer */
+.sign{justify-self:start;background:var(--mint);border:3px solid var(--ink);border-radius:10px;padding:clamp(26px,3vw,44px) clamp(30px,3.6vw,56px);transform:rotate(-1.6deg);position:relative}
+.sign h2{font-size:clamp(2.5rem,5.2vw,5.2rem);max-width:9ch}
+.sign::before,.sign::after{content:"";position:absolute;left:12px;right:12px;height:11px;background:radial-gradient(circle at 5.5px 5.5px,var(--ink) 5px,#0000 5.5px),radial-gradient(circle at calc(100% - 5.5px) 5.5px,var(--ink) 5px,#0000 5.5px)}
+.sign::before{top:12px}.sign::after{bottom:12px}
+.feed p{max-width:34rem;font-size:1.1875rem}
+.feed p+p{margin-top:14px}
+.feed .btn{margin-top:22px}
+
 /* ---------- visit ---------- */
 .visit{--above:var(--mint);background:var(--ink);color:var(--pale);display:grid}
 .visit .tuft{left:3%;transform:scaleX(-1)}
@@ -188,7 +172,7 @@ footer{display:flex;flex-wrap:wrap;gap:8px 40px;justify-content:space-between;pa
   .cols{margin:0 0 .5em}
   .build{grid-template-columns:minmax(0,4fr) minmax(0,7fr);column-gap:clamp(28px,4vw,64px);margin-top:clamp(18px,2vw,32px);--fig:min(39vw,72svh)}
   .figure{order:2;margin:0;padding:0;top:max(8px,calc(50svh - var(--fig)/2 - 20px))}
-  .figure svg{height:var(--fig);max-height:none}
+  .figure{--tall:var(--fig)}
   .step,.step:last-child{min-height:max(17rem,42svh);padding:0;display:flex;flex-direction:column;justify-content:center}
 
   /* text hangs from the ring where that part of the year begins */
@@ -206,6 +190,9 @@ footer{display:flex;flex-wrap:wrap;gap:8px 40px;justify-content:space-between;pa
   dl div{display:grid;grid-template-columns:minmax(0,3.1fr) minmax(0,3.5fr) minmax(0,3.6fr);column-gap:clamp(20px,2.6vw,44px);align-items:center;padding:0 0 clamp(10px,1.2vw,20px)}
   dd{display:contents}
   dd strong,dd .long{grid-column:auto;white-space:nowrap;margin:0;font-size:min(7.7vw,8.4rem)}
+  .feed{grid-template-columns:minmax(0,6fr) minmax(0,5fr)}
+  .feed .sign{justify-self:stretch}
+  .sign h2{font-size:clamp(3rem,6.6vw,8rem)}
   .visit{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr)}
   .talk{padding-bottom:64px}
   .map img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:46% 40%}
@@ -219,6 +206,7 @@ footer{display:flex;flex-wrap:wrap;gap:8px 40px;justify-content:space-between;pa
   .who,.next{display:contents}
   .who>*,.next>*{position:relative;z-index:2}
   .bar{padding-top:8px;gap:0 20px}
+  nav .wide{display:none}
   nav{order:3;width:100%;justify-content:space-between;gap:0 10px;max-width:30rem;flex-wrap:nowrap}
   nav a,#lang{padding:9px 0;font-size:min(1.0625rem,4.3vw)}
   h1,html[lang=ro] h1{font-size:min(11.6vw,6rem);padding-top:8px}
@@ -256,7 +244,11 @@ footer{display:flex;flex-wrap:wrap;gap:8px 40px;justify-content:space-between;pa
 }
 @media (max-width:999px) and (max-height:500px){
   h1,html[lang=ro] h1{font-size:6.6vw}
-  .figure svg{max-height:46svh}
+}
+@media (min-width:560px) and (max-width:999px) and (max-height:500px){
+  .build{grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:28px}
+  .figure{order:2;margin:0;padding:0;top:8px;--tall:min(74svh,44vw)}
+  .step,.step:last-child{min-height:84svh;padding:0;display:flex;flex-direction:column;justify-content:center}
 }
 @media (max-width:560px){.roomy{display:none}}
 @media (max-width:389px){.hero .hint>span[lang]{display:none}#more{white-space:normal}}

@@ -42,15 +42,31 @@
   mark.hidden = false;
 
   /* ---------- the robot gets built as you scroll ---------- */
-  var figure = $(".figure"), steps = all(".step");
+  var figure = $(".figure"), steps = all(".step"), robot = null;
+  /* robot.js and the model are fetched about a screen before they're needed */
+  function fetchRobot() {
+    var s = document.createElement("script"); s.src = "/assets/robot.js";
+    s.onerror = function () { figure.classList.add("flat"); };
+    s.onload = function () {
+      try { robot = window.Robot(figure, matchMedia("(prefers-reduced-motion: reduce)").matches); } catch (e) { robot = null; }
+      if (robot) robot.step(figure.dataset.step); else figure.classList.add("flat");
+    };
+    document.head.appendChild(s);
+  }
   if ("IntersectionObserver" in window) {
+    var near = new IntersectionObserver(function (es) { if (es[0].isIntersecting) { near.disconnect(); fetchRobot(); } }, { rootMargin: "100% 0px" });
+    /* the first screen comes first: nothing is fetched until the visitor moves */
+    var begin = function () { ["scroll", "pointerdown", "keydown"].forEach(function (n) { removeEventListener(n, begin); }); near.observe(figure); };
+    ["scroll", "pointerdown", "keydown"].forEach(function (n) { addEventListener(n, begin, { passive: true }); });
+    if (scrollY > 0) begin();
     figure.dataset.step = 1; steps[0].classList.add("on");
-    var narrow = matchMedia("(max-width: 999px)");
+    var narrow = matchMedia("(max-width: 559px), (max-width: 999px) and (min-height: 501px)");
     var watch = function () {
       var io = new IntersectionObserver(function (es) {
         es.forEach(function (e) {
           if (!e.isIntersecting) return;
           figure.dataset.step = e.target.dataset.step;
+          if (robot) robot.step(figure.dataset.step);
           steps.forEach(function (s) { s.classList.toggle("on", s === e.target); });
         });
       }, { rootMargin: narrow.matches ? "-62% 0px -36% 0px" : "-50% 0px -48% 0px" });
