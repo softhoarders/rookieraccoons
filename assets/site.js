@@ -108,7 +108,7 @@
 
   /* s: shape the physics uses, a: drawing around 0,0, t: name and one line, English then Romanian */
   var KINDS = [
-    { s: [60], n: 1, a: gear(62, 18, 9, hole(0, 0, 9) + around(6, 33, function (x, y) { return hole(x, y, 9); }), F), t: [["Gear", "Trades speed for strength, or the other way round."], ["Roată dințată", "Schimbă viteza în forță, sau invers."]] },
+    { s: [60], n: 1, a: gear(62, 18, 9, hole(0, 0, 9) + around(6, 33, function (x, y) { return hole(x, y, 9); }), F), t: [["Gear", "Trades speed for strength, or the other way around."], ["Roată dințată", "Schimbă viteza în forță, sau invers."]] },
     { s: [35], n: 2, a: gear(37, 12, 8, hole(0, 0, 7) + around(4, 18, function (x, y) { return hole(x, y, 3.4); }), I), t: 0 },
     { s: [64], n: 2, a: '<circle r="64" fill="' + I + '" ' + KEY + "/>" + around(9, 51, function (x, y, i) { return '<ellipse cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" rx="17" ry="6.6" fill="' + P + '" transform="rotate(' + (i * 40 + 66) + " " + xy(x, y) + ')"/>'; }) + dot(0, 0, 35, F) + around(6, 22, function (x, y) { return dot(x, y, 5.5, P); }) + dot(0, 0, 8, I), t: [["Mecanum wheel", "The slanted rollers let the robot drive sideways."], ["Roată mecanum", "Rolele înclinate lasă robotul să meargă și în lateral."]] },
     { s: [230, 46], n: 2, a: path(channel(230), F, KEY), t: [["Aluminum channel", "The skeleton. Everything else gets bolted to it."], ["Profil de aluminiu", "Scheletul. De el prindem tot restul."]] },
