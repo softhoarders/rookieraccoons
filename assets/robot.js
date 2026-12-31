@@ -8,7 +8,7 @@ window.Robot = function (box, calm) {
   var canvas = document.createElement("canvas"), gl = canvas.getContext("webgl2", { alpha: false, antialias: false, powerPreference: "low-power" });
   if (!gl) return null;
   canvas.tabIndex = 0;
-  [["role", "slider"], ["aria-labelledby", "robot-note"], ["aria-valuemin", 0], ["aria-valuemax", 359], ["aria-valuenow", 0]].forEach(function (a) { canvas.setAttribute(a[0], a[1]); });
+  [["role", "slider"], ["aria-valuemin", 0], ["aria-valuemax", 359], ["aria-valuenow", 0]].forEach(function (a) { canvas.setAttribute(a[0], a[1]); });
 
   var RIGS = 13, BALL = 11, FOLDER = 12, WHEEL = .052;
   var VS = "#version 300 es\nprecision highp float;precision highp int;" +
@@ -116,23 +116,28 @@ window.Robot = function (box, calm) {
   var GOAL = { 1: [1, 0, 0, 0, 0], 2: [0, 1, 1, 1, 0], 3: [0, 1, 1, 1, 0], 4: [0, 1, 1, 1, 1] }, KEYS = ["apart", "metal", "parts", "wires", "book"], TIME = [1.1, 1.1, .5, 1.1, .7];
   function toward(v, g, d) { return v < g ? Math.min(g, v + d) : Math.max(g, v - d); }
   /* one lap: back up, drive onto the ball, swallow it, aim, shoot, then a step to each side, which is what mecanum wheels are for */
-  var FLOOR_BALL = .335, R_BALL = .0445, TOUCH = 2.35;
+  var FLOOR_BALL = .335, R_BALL = .0445, TOUCH = 2.35, FIRE = 4.45, AIM = 1.2;
   function mix(a, b, k) { return a + (b - a) * k; }
   function lap(t) {
     var x = -.06 * part(t, 0, 1.2) + .15 * part(t, 1.3, 3) - .09 * part(t, 6.4, 7.8);
-    return { x: x * S.home, y: (.05 * part(t, 5.5, 6.4) - .05 * part(t, 6.7, 7.7)) * S.home, run: part(t, .3, 1.1) * (1 - part(t, 4.9, 6.2)), yaw: (.6 * part(t, 3.2, 4.2) - .6 * part(t, 5.4, 6.6)) * S.home };
+    return { x: x * S.home, y: (.05 * part(t, 5.5, 6.4) - .05 * part(t, 6.7, 7.7)) * S.home, run: part(t, .3, 1.1) * (1 - part(t, 4.9, 6.2)), yaw: AIM * (part(t, 3.2, 4.25) - part(t, 5.3, 6.6)) * S.home };
   }
-  /* where the ball is, seen from the robot: on the floor, then in under the rollers. Inside it's out of sight, and it comes back out of the shooter */
+  /* where the ball is, seen from the robot: [x, y, z, size, roll]. On the floor, in under the rollers, up into the gap in front of the flywheel,
+     where it waits while the turret aims, then out under the front roller and away into the distance */
   function ball(t, L) {
     if (!S.wires || !S.show) return null;
-    if (t < TOUCH) return [FLOOR_BALL - L.x, -L.y, R_BALL, ease(t / .35) * S.home];
+    if (t < TOUCH) return [FLOOR_BALL - L.x, -L.y, R_BALL, ease(t / .35) * S.home, 0];
     if (t < TOUCH + .3) {
       /* it stays on the floor and squeezes under the roller (axle 60 mm up, 30 mm radius) without cutting into it */
       var k = (t - TOUCH) / .3, x = mix(FLOOR_BALL - lap(TOUCH).x, .14, k), dx = Math.max(0, x - .195), r = Math.min(R_BALL, (dx * dx + .0027) / .18) * (1 - part(k, .75, 1));
-      return [x, 0, r, r / R_BALL * S.home];
+      return [x, 0, r, r / R_BALL * S.home, (t - TOUCH) * -5];
     }
-    var s = t - 4.4; if (s < 0 || s > .75) return null;
-    var d = .1 + .52 * s; return [-.02 + Math.cos(L.yaw) * d, Math.sin(L.yaw) * d, .335 + .62 * s - 1.25 * s * s, Math.min(1, .55 + s * 5) * (1 - part(s, .16, .52)) * S.home];
+    var s = t - FIRE, d = .055, z = .254, k = .8 * part(t, 2.75, 3.1);
+    if (!k || s > .8) return null;
+    if (s < 0) z -= .035 * (1 - part(t, 2.75, 3.1));
+    else if (s < .09) d += .07 * s * s / .0081;
+    else { var f = s - .09, q = 1 / (1 + 3.2 * f); d = .125 + 1.6 * f * q; z += (.95 * f - .9 * f * f) * q; k = Math.min(1, .8 + f * 3) * q * (1 - part(f, .42, .7)); }
+    return [-.02 + Math.cos(L.yaw) * d, Math.sin(L.yaw) * d, z, k * S.home, Math.max(0, s) * -9];
   }
   function advance(dt) {
     var g = GOAL[S.step], busy = false;
@@ -155,7 +160,7 @@ window.Robot = function (box, calm) {
     R[4] = mul(mul(R[3], from(4, 3)), turnY(S.spin * 1.6)); R[5] = mul(mul(body, at(5)), turnY(S.spin)); R[6] = mul(mul(body, at(6)), turnY(S.spin));
     /* front left, front right, rear left, rear right: going sideways, neighbours turn against each other */
     for (var i = 7; i < 11; i++) R[i] = mul(mul(body, at(i)), turnY((L.x + (i === 7 || i === 10 ? -1 : 1) * L.y) / WHEEL));
-    R[BALL] = b ? mul(mul(move(b[0] + L.x, b[1] + L.y, b[2]), size(b[3])), turnY(S.show < TOUCH ? 0 : (S.show - TOUCH) * -5)) : size(0);
+    R[BALL] = b ? mul(mul(move(b[0] + L.x, b[1] + L.y, b[2]), size(b[3])), mul(turnZ(b[2] > .1 ? L.yaw : 0), turnY(b[4]))) : size(0);
     var k = ease(S.book); R[FOLDER] = mul(mul(move(.262, -.062, .16 * (1 - k)), turnZ(.62)), size(.8 * k));
     return { R: R, a: (L.x - L.y) / WHEEL, b: (L.x + L.y) / WHEEL };
   }
@@ -198,6 +203,9 @@ window.Robot = function (box, calm) {
   canvas.addEventListener("pointermove", function (e) { if (from) turnTo(from[1] - (e.clientX - from[0]) / canvas.clientWidth * 4.4); });
   ["pointerup", "pointercancel", "lostpointercapture"].forEach(function (n) { canvas.addEventListener(n, function () { from = null; box.classList.remove("held"); }); });
   canvas.addEventListener("keydown", function (e) { var d = { ArrowLeft: 1, ArrowRight: -1 }[e.key]; if (d) { e.preventDefault(); turnTo(view.by + d * .2); } });
+
+  function name() { canvas.setAttribute("aria-label", document.documentElement.lang === "ro" ? "Robot 3D. Trage de el sau folosește săgețile ca să-l întorci." : "3D robot. Drag it or use the arrow keys to turn it."); }
+  name(); new MutationObserver(name).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
 
   var api = { step: function (n) { S.step = +n; wake(); }, state: S, view: view, wake: wake, draw: draw, canvas: canvas };
   fetch("/assets/robot.bin").then(function (r) { if (!r.ok) throw 0; return new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(); }).then(function (b) {

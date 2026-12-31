@@ -85,7 +85,7 @@ section{position:relative}
 .intro h2{max-width:11ch}
 .cols{display:grid;gap:16px clamp(24px,3vw,48px);margin-top:20px;font-size:1.1875rem}
 .build{display:grid}
-.figure{position:sticky;top:0;z-index:1;align-self:start;background:var(--pale);margin:14px calc(-1*var(--pad)) 0;padding:12px var(--pad) 0}
+.figure{position:sticky;top:0;z-index:1;align-self:start;background:var(--pale);margin:14px calc(-1*var(--pad)) 0;padding:12px var(--pad) 10px}
 .figure{--tall:min(44svh,86vw)}
 .figure::before{content:"";display:block;height:var(--tall)}
 .figure.live::before,.figure.flat::before,html:not(.js) .figure::before{display:none}
@@ -93,9 +93,6 @@ section{position:relative}
 .figure canvas{touch-action:pan-y;cursor:grab}
 .figure.held canvas{cursor:grabbing}
 .js .figure:not(.flat) img{display:none}
-.figure:not(.live) .turn{visibility:hidden}
-.figure.flat .turn,html:not(.js) .turn{display:none}
-.note{font-size:1rem;text-align:center;color:var(--fur);padding:4px 0 8px}
 .step{padding:14px 0 7svh}
 .step:last-child{padding-bottom:0}
 .js .step h3{color:var(--fur);transition:color .3s}
