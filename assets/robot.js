@@ -10,7 +10,7 @@ window.Robot = function (box, calm) {
   canvas.tabIndex = 0;
   [["role", "slider"], ["aria-valuemin", 0], ["aria-valuemax", 359], ["aria-valuenow", 0]].forEach(function (a) { canvas.setAttribute(a[0], a[1]); });
 
-  var RIGS = 13, BALL = 11, FOLDER = 12, WHEEL = .052;
+  var RIGS = 15, BALL = 11, FOLDER = 12, WHEEL = .052;
   var VS = "#version 300 es\nprecision highp float;precision highp int;" +
     "layout(location=0) in vec3 p;layout(location=1) in float along;layout(location=2) in vec3 n;" +
     "layout(location=3) in vec4 a;layout(location=4) in vec4 b;layout(location=5) in vec4 c;layout(location=6) in vec3 apart;layout(location=7) in vec4 k;layout(location=8) in vec2 f;" +
@@ -29,7 +29,9 @@ window.Robot = function (box, calm) {
     "vec3 n=normalize(vn);if(!gl_FrontFacing&&id.y<3.5)n=n;float d=dot(n,light);vec3 c=d>.42?c0:d>-.12?c1:c2;float soft=id.y>.5&&id.y<1.5?1.:0.;" +
     "if(id.y>3.5&&id.y<4.5){if(len>grow)discard;float e=fract(len*3.-pulse);c=pulse>0.&&e>.86?pal[1]:c;soft=1.;}" + /* cable */
     "if(id.y>1.5&&id.y<2.5){vec3 v=abs(normalize(q-.5));float h=min(min(length(v-vec3(0,0,1)),length(v-vec3(0,1,0))),min(length(v-vec3(1,0,0)),length(v-.577)));if(h<.24)c=pal[12];soft=1.;}" + /* ball */
-    "if(id.y>2.5&&id.y<3.5&&seen>0.){vec4 s=texture(art,vec2(q.x,1.-q.z));if(abs(n.y)>.5&&q.y<.5)c=mix(c,s.rgb,s.a*seen);}" + /* folder */
+    "if(id.y>2.5&&id.y<3.5&&seen>0.){vec4 s=texture(art,vec2(q.x,(1.-q.z)*.7273));if(abs(n.y)>.5&&q.y<.5)c=mix(c,s.rgb,s.a*seen);}" + /* folder */
+    "if(id.y>4.5&&seen>0.){vec2 u=id.y>5.5?vec2((.5-q.y)*1.407+.5,(.041+q.z*.062-.055)/.048):vec2(n.y<0.?q.x:1.-q.x,q.z);bool on=id.y>5.5?n.x<-.5:abs(n.y)>.5;" +
+    "if(on&&u.y>.02&&u.y<.98&&u.x>0.&&u.x<1.){vec4 s=texture(art,vec2(u.x,.7273+(1.-u.y)*.2727));c=mix(c,s.rgb,s.a*seen);}}" + /* number plates */
     "col=vec4(c,1.);geo=vec4(n.xy*.5+.5,id.x/255.,soft>0.?1.:.5);}";
   var QS = "#version 300 es\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0.,1.);}";
   var ES = "#version 300 es\nprecision highp float;uniform sampler2D col,geo,dep;uniform vec2 px;uniform float wide;uniform vec3 ink,key;uniform vec2 nf;out vec4 o;" +
@@ -83,13 +85,13 @@ window.Robot = function (box, calm) {
     gl.bindVertexArray(null);
     paint = program(VS, FS); lines = program(QS, ES); fb = gl.createFramebuffer(); art = gl.createTexture(); artwork();
   }
-  /* the folder's cover */
+  /* the folder's cover, and under it the number for the robot's plates */
   function artwork() {
-    var c = document.createElement("canvas"), x = c.getContext("2d"), g = new Image(); c.width = c.height = 512;
+    var c = document.createElement("canvas"), x = c.getContext("2d"), g = new Image(); c.width = 512; c.height = 704;
     function put() {
-      x.clearRect(0, 0, 512, 512);
+      x.clearRect(0, 0, 512, 704);
       if (g.width) { x.drawImage(g, 76, 60, 360, 262); }
-      x.fillStyle = "#ebf5f4"; x.font = '400 132px "Protest Strike",sans-serif'; x.textAlign = "center"; x.fillText("38345", 256, 455);
+      x.fillStyle = "#ebf5f4"; x.font = '400 132px "Protest Strike",sans-serif'; x.textAlign = "center"; x.fillText("38345", 256, 455); x.font = '400 158px "Protest Strike",sans-serif'; x.fillText("38345", 256, 666);
       gl.bindTexture(gl.TEXTURE_2D, art); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); wake();
     }
@@ -116,28 +118,40 @@ window.Robot = function (box, calm) {
   var GOAL = { 1: [1, 0, 0, 0, 0], 2: [0, 1, 1, 1, 0], 3: [0, 1, 1, 1, 0], 4: [0, 1, 1, 1, 1] }, KEYS = ["apart", "metal", "parts", "wires", "book"], TIME = [1.1, 1.1, .5, 1.1, .7];
   function toward(v, g, d) { return v < g ? Math.min(g, v + d) : Math.max(g, v - d); }
   /* one lap: back up, drive onto the ball, swallow it, aim, shoot, then a step to each side, which is what mecanum wheels are for */
-  var FLOOR_BALL = .335, R_BALL = .0445, TOUCH = 2.35, FIRE = 4.45, AIM = 1.2;
+  var FLOOR_BALL = .32, R_BALL = .036, TOUCH = 2.42, FIRE = 4.45, PUSH = .13, AIM = 1.25;
+  /* the shot, in the turret's own plane: [forward, up]. OUT is where the ball leaves the front roller, IN the middle of the raised cell */
+  var OUT = [.119, .284], IN = [.402, .356], AIR = .45, FLY = [(IN[0] - OUT[0]) / AIR, 0, 2.89], LAND = FIRE + PUSH + AIR; FLY[1] = (IN[1] - OUT[1]) / AIR + FLY[2] * AIR / 2;
+  var BEND = [OUT[0] - .03 * FLY[0] / FLY[1], .254];
   function mix(a, b, k) { return a + (b - a) * k; }
   function lap(t) {
-    var x = -.06 * part(t, 0, 1.2) + .15 * part(t, 1.3, 3) - .09 * part(t, 6.4, 7.8);
+    var x = -.03 * part(t, 0, 1.2) + .12 * part(t, 1.3, 3) - .09 * part(t, 6.4, 7.8);
     return { x: x * S.home, y: (.05 * part(t, 5.5, 6.4) - .05 * part(t, 6.7, 7.7)) * S.home, run: part(t, .3, 1.1) * (1 - part(t, 4.9, 6.2)), yaw: AIM * (part(t, 3.2, 4.25) - part(t, 5.3, 6.6)) * S.home };
   }
-  /* where the ball is, seen from the robot: [x, y, z, size, roll]. On the floor, in under the rollers, up into the gap in front of the flywheel,
-     where it waits while the turret aims, then out under the front roller and away into the distance */
-  function ball(t, L) {
+  /* the hive stands still on the floor, one beam with a cell at each end. A single ball isn't heavy enough to tip it, so it only dips */
+  var HIVE = .47, PIVOT = .279, TILT = Math.PI / 6;
+  function hive(t) {
+    var k = (t ? part(t, .5, 1.1) * (1 - part(t, 6.6, 7.3)) : 0) * S.home, s = Math.max(0, t - LAND);
+    return { k: k, dip: TILT - (s ? .27 * Math.exp(-3.4 * s) * Math.abs(Math.sin(8.5 * s)) : 0), at: mul(mul(move(.07 + Math.cos(AIM) * HIVE, Math.sin(AIM) * HIVE, 0), turnZ(AIM)), size(k)) };
+  }
+  /* the ball. It waits on the floor, goes in under the rollers and up into the gap in front of the flywheel, where it stays while the turret aims.
+     Then it rolls round the front roller, flies one clean arc and drops into the raised cell. Its size never changes in sight */
+  function ball(t, L, body, cell) {
     if (!S.wires || !S.show) return null;
-    if (t < TOUCH) return [FLOOR_BALL - L.x, -L.y, R_BALL, ease(t / .35) * S.home, 0];
+    if (t < TOUCH) { var g = part(t, .4, .8) * S.home; return mul(move(FLOOR_BALL, 0, R_BALL * g), size(g)); }
     if (t < TOUCH + .3) {
       /* it stays on the floor and squeezes under the roller (axle 60 mm up, 30 mm radius) without cutting into it */
       var k = (t - TOUCH) / .3, x = mix(FLOOR_BALL - lap(TOUCH).x, .14, k), dx = Math.max(0, x - .195), r = Math.min(R_BALL, (dx * dx + .0027) / .18) * (1 - part(k, .75, 1));
-      return [x, 0, r, r / R_BALL * S.home, (t - TOUCH) * -5];
+      return mul(body, mul(mul(move(x, 0, r), size(r / R_BALL * S.home)), turnY(k * 2.5)));
     }
-    var s = t - FIRE, d = .055, z = .254, k = .8 * part(t, 2.75, 3.1);
-    if (!k || s > .8) return null;
-    if (s < 0) z -= .035 * (1 - part(t, 2.75, 3.1));
-    else if (s < .09) d += .07 * s * s / .0081;
-    else { var f = s - .09, q = 1 / (1 + 3.2 * f); d = .125 + 1.6 * f * q; z += (.95 * f - .9 * f * f) * q; k = Math.min(1, .8 + f * 3) * q * (1 - part(f, .42, .7)); }
-    return [-.02 + Math.cos(L.yaw) * d, Math.sin(L.yaw) * d, z, k * S.home, Math.max(0, s) * -9];
+    if (t < 2.75 || t > 7.3) return null;
+    if (t >= LAND) return mul(cell, mul(move(-.099, 0, .0335), size(1)));
+    var up = part(t, 2.75, 3.1), s = t - FIRE, d = .0565, z = .254 - .035 * (1 - up), roll = 0, f = s - PUSH;
+    if (f >= 0) { d = OUT[0] + FLY[0] * f; z = OUT[1] + FLY[1] * f - FLY[2] * f * f / 2; roll = 1.2 + f * 9; }
+    else if (s > 0) {
+      /* from standing still to flying speed, round the roller: the end of this curve points along the start of the arc */
+      var u = s * s / PUSH / PUSH, v = 1 - u; d = v * v * d + 2 * u * v * BEND[0] + u * u * OUT[0]; z = v * v * z + 2 * u * v * BEND[1] + u * u * OUT[1]; roll = 1.2 * u;
+    }
+    return mul(mul(mul(body, move(-.02, 0, 0)), turnZ(L.yaw)), mul(mul(move(d, 0, z), size(up * S.home)), turnY(-roll)));
   }
   function advance(dt) {
     var g = GOAL[S.step], busy = false;
@@ -153,21 +167,21 @@ window.Robot = function (box, calm) {
   }
   var view = { az: -.93, el: .36, by: 0, vel: 0 };
   function scene() {
-    var L = lap(S.show), R = [], P = data.rig, body = move(L.x, L.y, 0), b = ball(S.show, L);
+    var L = lap(S.show), R = [], P = data.rig, body = move(L.x, L.y, 0), h = hive(S.show), cell = mul(mul(h.at, move(0, 0, PIVOT)), turnY(h.dip));
     function at(i) { return move(P[i][0], P[i][1], P[i][2]); }
     function from(i, j) { return move(P[i][0] - P[j][0], P[i][1] - P[j][1], P[i][2] - P[j][2]); }
     R[0] = body; R[1] = mul(body, at(1)); R[2] = mul(mul(body, at(2)), turnZ(L.yaw)); R[3] = mul(R[2], from(3, 2));
     R[4] = mul(mul(R[3], from(4, 3)), turnY(S.spin * 1.6)); R[5] = mul(mul(body, at(5)), turnY(S.spin)); R[6] = mul(mul(body, at(6)), turnY(S.spin));
     /* front left, front right, rear left, rear right: going sideways, neighbours turn against each other */
     for (var i = 7; i < 11; i++) R[i] = mul(mul(body, at(i)), turnY((L.x + (i === 7 || i === 10 ? -1 : 1) * L.y) / WHEEL));
-    R[BALL] = b ? mul(mul(move(b[0] + L.x, b[1] + L.y, b[2]), size(b[3])), mul(turnZ(b[2] > .1 ? L.yaw : 0), turnY(b[4]))) : size(0);
+    R[BALL] = ball(S.show, L, body, cell) || size(0); R[13] = h.at; R[14] = cell;
     var k = ease(S.book); R[FOLDER] = mul(mul(move(.262, -.062, .16 * (1 - k)), turnZ(.62)), size(.8 * k));
     return { R: R, a: (L.x - L.y) / WHEEL, b: (L.x + L.y) / WHEEL };
   }
   function camera() {
     var az = view.az + view.by, el = view.el, f = [Math.cos(az) * Math.cos(el), Math.sin(az) * Math.cos(el), Math.sin(el)], a = W / H, fov = .3, ap = ease(S.apart), bk = ease(S.book), away = 1 - Math.pow((1 + Math.cos(view.by)) / 2, 3), /* seen from elsewhere, the arm and its shadow need more room */
-      play = part(S.show, 0, .4) * (1 - part(S.show, 5.2, 6.4)) * S.home, open = 1 + .3 * ap + .13 * away * (1 - ap) + bk * (.085 + .04 * away + .17 * Math.abs(Math.sin(view.by))) + play * mix(.25, .1, part(a, 1.1, 1.5));
-    var dist = Math.max(.276, .325 / a) * open / Math.tan(fov / 2) , s = -.012 + .012 * ap + .03 * bk, L = lap(S.show), c = [-Math.sin(az) * s + L.x * .6, Math.cos(az) * s + L.y * .6, .168 + .03 * ap], n = dist - .7, fr = dist + .8;
+      play = part(S.show, 0, .8) * (1 - part(S.show, 6.6, 7.7)) * S.home, open = 1 + .3 * ap + .13 * away * (1 - ap) + bk * (.085 + .04 * away + .17 * Math.abs(Math.sin(view.by))) + play * (mix(.42, .24, part(a, 1.1, 1.5)) + .34 * (1 - Math.pow((1 + Math.cos(view.by)) / 2, 8)));
+    var dist = Math.max(.276, .325 / a) * open / Math.tan(fov / 2) , s = -.012 + .012 * ap + .03 * bk, L = lap(S.show), c = [-Math.sin(az) * s + mix(L.x * .6, .054, play) + play * .37 * HIVE * Math.cos(AIM), Math.cos(az) * s + L.y * .6 + play * .37 * HIVE * Math.sin(AIM), .168 + .03 * ap + .012 * play], n = dist - .7, fr = dist + .8;
     var r = [-Math.sin(az), Math.cos(az), 0], u = [f[1] * r[2] - f[2] * r[1], f[2] * r[0] - f[0] * r[2], f[0] * r[1] - f[1] * r[0]];
     var e = [c[0] + f[0] * dist, c[1] + f[1] * dist, c[2] + f[2] * dist]; function d(p) { return -(p[0] * e[0] + p[1] * e[1] + p[2] * e[2]); }
     var V = new Float32Array([r[0], u[0], f[0], 0, r[1], u[1], f[1], 0, r[2], u[2], f[2], 0, d(r), d(u), d(f), 1]), t = 1 / Math.tan(fov / 2);
